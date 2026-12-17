@@ -1,13 +1,38 @@
 # Why a 200 m/s tracer looked like it was moving at 130 m/s
 
-A tracer fired almost straight up should draw a straight line. In the viewer it
-zigzagged. Between network updates it fell behind and drifted sideways. Each new
-position pulled it forward and back onto its path.
+## In plain English
+
+A tracer fired almost straight up in Second Life appeared to zigzag. Between
+updates it fell behind and drifted sideways. Then it jumped back onto its path.
+Was the projectile really changing course?
+
+We recorded the positions the simulator sent. They traced a straight line at
+about **200 metres per second**. The speed and direction sent alongside those
+positions told a different story. They put the same tracer at **130 metres
+per second**, heading slightly sideways.
+
+The clue was a number that kept turning up. The upward speed reached exactly
+128 metres per second and stayed there. That was the highest number the
+message could carry for upward motion. The sideways speed still came through
+correctly. Imagine drawing an arrow and shortening just its vertical part.
+The arrow gets shorter and tilts sideways. That's what the viewer saw.
+
+The fix uses two positions to see which way the tracer is going. If we also
+know how fast it's moving sideways, we can work out how fast it must be
+travelling along that line. The viewer can then draw a much closer prediction
+between updates. This changes only what you see. The simulator still decides
+where the projectile goes and what it hits.
+
+In our recordings, the typical jump fell from **3.7 metres to 1.7 metres**.
+The sideways jump fell from **57 centimetres to 15 centimetres**. Some jumps
+remain because updates can arrive early, late or several at once.
+
+## Technical details
 
 [Five-commit patch](https://github.com/Martin-Pitt/Alchemy-Skooma/compare/85b8ea261328d0948c2e8e7071d380be4fe7e636...5357bf3c69503dbd1da05865f53dbfe321a5f81d) ·
 [Recovery function](https://github.com/Martin-Pitt/Alchemy-Skooma/blob/5357bf3c69503dbd1da05865f53dbfe321a5f81d/indra/newview/llviewerobject.cpp#L7217)
 
-## What gave it away
+### What gave it away
 
 We recorded 11,585 updates for 165 objects over 836 frames and replayed the
 viewer's motion calculations offline. The replay reproduced the recorded
@@ -25,7 +50,7 @@ components still carried useful measurements. That explains both symptoms.
 The tracer was about 35% too slow and its direction was off by 3.7 degrees.
 Even with perfectly spaced packets, it would have needed a correction.
 
-## Recovering speed from one surviving component
+### Recovering speed from one surviving component
 
 Two successive raw positions give the direction of travel. Divide the
 displacement by its length to get a unit vector **d**. For straight motion,
@@ -42,7 +67,7 @@ The viewer applies the estimate before ping interpolation. It uses the largest
 unclipped component by magnitude that agrees with the displacement and is at
 least 0.5 m/s. This avoids amplifying quantisation error in a tiny component.
 
-## When the estimate is unsafe
+### When the estimate is unsafe
 
 - Use raw positions from the same unparented object in the same region,
   at most one second apart and at least half a metre apart. Reject motion
@@ -59,7 +84,7 @@ least 0.5 m/s. This avoids amplifying quantisation error in a tiny component.
   velocities did no better in replay. This check runs independently of velocity
   recovery while the option is enabled.
 
-## What changed in the recordings
+### What changed in the recordings
 
 In the replay analysis the ratio worked on 10,520 of 10,521 clipped updates
 and the median speed error was 0.04 m/s. In the viewer follow-up, the median
